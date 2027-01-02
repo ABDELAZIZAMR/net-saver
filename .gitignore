@@ -5,3 +5,6 @@ tools/dl/
 *.keystore
 *.jks
 local.properties
+app/src/main/assets/*.ttf
+app/src/main/res/mipmap-*/ic_launcher*.png
+emulator.png

@@ -39,6 +39,8 @@ git clone https://github.com/ABDELAZIZAMR/net-saver.git
 cd net-saver
 ```
 
+Binary assets (the IBM Plex Sans Arabic fonts and launcher icons) are stored in Git as `.b64` text files; the build scripts restore them byte-for-byte automatically before compiling. You can also restore them manually with `./restore-assets.sh`.
+
 The build scripts download the three unit-test jars (JUnit, Hamcrest, and org.json) from Maven Central into `tools/dl/` on first use. They compile the Kotlin source, run the unit tests, build the APK, zipalign it, sign it with a local debug keystore generated on your machine, and verify the signature.
 
 ### Build the owner app
