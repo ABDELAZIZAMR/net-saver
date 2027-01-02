@@ -788,6 +788,11 @@ class MainActivity : Activity() {
             Toast.makeText(this, "اتصل بالراوتر الأول", Toast.LENGTH_LONG).show(); return
         }
         val blocked = dev.internetBlocked == true
+        if (!blocked && BlockingLogic.selfCheck(dev, emptyList(), localIps())
+                == BlockingLogic.SelfCheck.SELF) {
+            Toast.makeText(this, "ده تليفونك نفسه، الحظر مرفوض عشان ما تفقدش الوصول للراوتر",
+                Toast.LENGTH_LONG).show(); return
+        }
         routerStatus = "جاري ${if (blocked) "فك الحظر" else "الحظر"}…"; refresh()
         thread {
             try {
@@ -2391,7 +2396,7 @@ class MainActivity : Activity() {
     }
     private fun startFamilySync() {
         try {
-            startForegroundService(Intent(this, FamilySyncService::class.java)
+            startServiceCompat(Intent(this, FamilySyncService::class.java)
                 .setAction(FamilySyncService.ACTION_START))
         } catch (e: Exception) { }
     }
@@ -2580,7 +2585,7 @@ class MainActivity : Activity() {
         Prefs.setControlWanted(this, true)
         val attempt = System.currentTimeMillis()
         try {
-            startForegroundService(Intent(this, SaverVpnService::class.java)
+            startServiceCompat(Intent(this, SaverVpnService::class.java)
                 .setAction(SaverVpnService.ACTION_START))
         } catch (e: Exception) {
             val code = if (e.javaClass.simpleName.contains("ForegroundServiceStartNotAllowed"))
@@ -2641,7 +2646,7 @@ class MainActivity : Activity() {
         if (!SaverVpnService.running) return
         // In-instance restart; stop+delayed-start raced service teardown.
         try {
-            startForegroundService(Intent(this, SaverVpnService::class.java)
+            startServiceCompat(Intent(this, SaverVpnService::class.java)
                 .setAction(SaverVpnService.ACTION_RESTART))
         } catch (e: Exception) {
             Prefs.setLastControlError(this, "foreground", e.javaClass.simpleName)

@@ -106,11 +106,11 @@ object NotifCenter {
         record(c, cat, title, body)
         try {
             val nm = c.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel("alerts",
+            if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("alerts",
                 "تنبيهات الترشيد", NotificationManager.IMPORTANCE_DEFAULT))
-            nm.createNotificationChannel(NotificationChannel("alerts_high",
+            if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("alerts_high",
                 "تنبيهات تجاوز الحد", NotificationManager.IMPORTANCE_HIGH))
-            nm.createNotificationChannel(NotificationChannel("updates",
+            if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("updates",
                 "تحديثات ترشيد النت", NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(c, 44,
                 Intent(c, MainActivity::class.java)
@@ -118,7 +118,7 @@ object NotifCenter {
                     .putExtra("open_tab", 4),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val channel = when { urgent -> "alerts_high"; cat == CAT_UPDATE -> "updates"; else -> "alerts" }
-            nm.notify(notifId, Notification.Builder(c, channel)
+            nm.notify(notifId, (if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channel) else @Suppress("DEPRECATION") Notification.Builder(c))
                 .setContentTitle(title).setContentText(body)
                 .setStyle(Notification.BigTextStyle().bigText(body))
                 .setSmallIcon(when (cat) {

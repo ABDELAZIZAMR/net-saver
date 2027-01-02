@@ -33,3 +33,18 @@ Compatibility: NS1–NS5 and NSCLOUD1 unchanged on the wire. A phone
 still on v24 keeps syncing; v25 phones reject its summaries only
 if replayed/stale. Manifests without sha256 are now rejected —
 publish-update.sh already generates the hash.
+
+## Deep-audit batch (same v25)
+10. Self-block hard guard: blockRouterDevice refuses blocking this
+    phone itself (BlockingLogic.selfCheck now actually called).
+11. Masked Wi-Fi password read-back is reported as unverified (⚠️),
+    never as confirmed success.
+12. Android 7 (API 24/25): NotificationChannel/Builder and
+    startForegroundService guarded everywhere; BootReceiver checks
+    BOOT_COMPLETED action.
+13. API 24–28 (no owner lookup): device-wide budget/window/time and
+    block-all profiles still enforce instead of failing open.
+14. Existing TCP/UDP downloads re-check blocking per chunk and use
+    the live speed cap, so a block/limit stops a running download.
+15. Router schedule receivers declared in the manifest (schedule
+    alarms were previously dead code).

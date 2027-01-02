@@ -196,7 +196,7 @@ class SaverVpnService : VpnService() {
      *  limit-check pass (15s) with current counts. */
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
+        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(
             NotificationChannel("saver", "حالة التحكم", NotificationManager.IMPORTANCE_LOW))
         val open = android.app.PendingIntent.getActivity(this, 45,
             Intent(this, MainActivity::class.java)
@@ -216,7 +216,7 @@ class SaverVpnService : VpnService() {
         val text = usageLine + " • بيتحكم في ${Prefs.controlled(this).size} برنامج • بروفايل $prof" +
             (if (overLimit.isNotEmpty()) " • ممنوع فوق الحد: ${overLimit.size}" else "") +
             (if (unread > 0) " • $unread إشعار جديد" else "")
-        return Notification.Builder(this, "saver")
+        return (if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "saver") else @Suppress("DEPRECATION") Notification.Builder(this))
             .setContentTitle("🛡 شبكتي — $usageLine")
             .setContentText(text)
             .apply { if (barPct >= 0) setProgress(100, barPct, false) }
@@ -380,10 +380,17 @@ class SaverVpnService : VpnService() {
         }
     }
 
-    private fun isBlocked(pkg: String?): Boolean {
+    internal fun isBlocked(pkg: String?): Boolean {
         // Only controlled apps enter the tunnel, so an unidentified owner
         // on Android 10+ (where lookup exists) fails closed, not open.
-        if (pkg == null) return android.os.Build.VERSION.SDK_INT >= 29
+        if (pkg == null) {
+            if (android.os.Build.VERSION.SDK_INT >= 29) return true
+            refreshCacheIfStale()
+            // API 24-28 has no owner lookup: device-wide limits and
+            // block-all profiles still enforce on tunnel traffic.
+            return deviceOverBudget || outsideWindow || timeOver ||
+                Smart.profile(cachedProfile).blockControlled
+        }
         refreshCacheIfStale()
         val prof = Smart.profile(cachedProfile)
         if (prof.blockControlled && cachedControlled.contains(pkg)) return true
@@ -397,7 +404,7 @@ class SaverVpnService : VpnService() {
         return Prefs.inSchedule(sch[0], sch[1], hour)
     }
 
-    private fun speedFor(pkg: String?): Int {
+    internal fun speedFor(pkg: String?): Int {
         if (pkg == null) return 0
         val base = Prefs.speedKbps(this, pkg)
         var cap = base
@@ -513,8 +520,8 @@ class SaverVpnService : VpnService() {
         passedPackets.incrementAndGet(); passedBytes.addAndGet(pkt.size.toLong())
         if (pkg != null) perPkgPassed.merge(pkg, pkt.size.toLong()) { a, b -> a + b }
         when (proto) {
-            17 -> UdpConn.handle(this, pkt, ihl, srcIp, dstIp, srcPort, dstPort, uid, speedFor(pkg))
-            6 -> TcpConn.handle(this, pkt, ihl, srcIp, dstIp, srcPort, dstPort, uid, speedFor(pkg))
+            17 -> UdpConn.handle(this, pkt, ihl, srcIp, dstIp, srcPort, dstPort, uid, speedFor(pkg), pkg)
+            6 -> TcpConn.handle(this, pkt, ihl, srcIp, dstIp, srcPort, dstPort, uid, speedFor(pkg), pkg)
         }
     }
 
@@ -544,7 +551,7 @@ class SaverVpnService : VpnService() {
             }
         }
         fun handle(svc: SaverVpnService, pkt: ByteArray, ihl: Int, srcIp: ByteArray,
-                   dstIp: ByteArray, srcPort: Int, dstPort: Int, uid: Int, kbps: Int) {
+                   dstIp: ByteArray, srcPort: Int, dstPort: Int, uid: Int, kbps: Int, pkg: String? = null) {
             if (pkt.size < ihl + 8) return
             val payload = pkt.copyOfRange(ihl + 8, pkt.size)
             val key = flowKey(srcIp, srcPort, dstIp, dstPort)
@@ -565,7 +572,8 @@ class SaverVpnService : VpnService() {
                         rb.clear()
                         val r = try { chan.read(rb) } catch (e: Exception) { break }
                         if (r <= 0) continue
-                        svc.pace(uid, r, kbps)
+                        if (svc.isBlocked(pkg)) break
+                        svc.pace(uid, r, svc.speedFor(pkg))
                         val data = ByteArray(r); rb.flip(); rb.get(data)
                         svc.writeTun(buildPacket(dstIp, srcIp, 17,
                             udpSegment(dstPort, srcPort, data, dstIp, srcIp)))
@@ -592,7 +600,7 @@ class SaverVpnService : VpnService() {
             map.clear()
         }
         fun handle(svc: SaverVpnService, pkt: ByteArray, ihl: Int, srcIp: ByteArray,
-                   dstIp: ByteArray, srcPort: Int, dstPort: Int, uid: Int, kbps: Int) {
+                   dstIp: ByteArray, srcPort: Int, dstPort: Int, uid: Int, kbps: Int, pkg: String? = null) {
             if (pkt.size < ihl + 20) return
             val dataOff = ((pkt[ihl + 12].toInt() shr 4) and 0xF) * 4
             if (dataOff < 20 || ihl + dataOff > pkt.size) return
@@ -627,11 +635,12 @@ class SaverVpnService : VpnService() {
                             val r = try { ch.read(rb) } catch (e: Exception) { break }
                             if (r < 0) break
                             if (r == 0) continue
+                            if (svc.isBlocked(pkg)) break
                             var off = 0
                             while (off < r) {
                                 val chunk = minOf(1200, r - off)
                                 val data = ByteArray(chunk); rb.position(off); rb.get(data)
-                                svc.pace(uid, chunk, kbps)
+                                svc.pace(uid, chunk, svc.speedFor(pkg))
                                 svc.writeTun(buildPacket(dstIp, srcIp, 6, tcpSegment(
                                     dstPort, srcPort, conn.serverSeq, conn.clientSeq, 0x18, data, dstIp, srcIp)))
                                 conn.serverSeq += chunk; off += chunk

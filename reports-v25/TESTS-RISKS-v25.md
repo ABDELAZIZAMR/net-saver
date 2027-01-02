@@ -32,3 +32,16 @@
   NSCLOUD2, per-app fair queueing in the speed limiter, router
   capability model for more models.
 - v27 candidates: usage insights from real collected data only.
+
+## Deep-audit residual risks (documented, not hidden)
+- Router block via returned-field path still lacks read-back
+  comparison; ACL verification does not yet require SourceIP match
+  or confirmed firewall enable. Next batch.
+- Router address accepts any host; RSA key unauthenticated (protocol
+  limit); sessionkey in URL. Private-IP validation + key TOFU next.
+- TCP stack limits: no retransmission/window/MSS handling, FIN
+  half-close, seq wrap. Documented; staged fixes planned.
+- Speed pacing sleeps on the TUN reader for uploads; fair queueing
+  is the v26 design item.
+- Usage query explosion every 15s; single-snapshot refactor next.
+- MainActivity refresh generation race and rotation state loss.

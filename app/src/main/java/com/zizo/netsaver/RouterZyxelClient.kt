@@ -569,8 +569,8 @@ class ZyxelClient(hostInput: String) {
                     (if (newPassword != null) " كلمة سرها اتغيرت" else "") +
                     (if (enabled != null) " وبقت ${if (enabled) "شغالة" else "واقفة"}" else "") + "."
             is RouterWifiLogic.Verify.MaskedPassword ->
-                "✅ الكتابة نجحت والشبكة ${net.ssid} ظاهرة في إعادة القراءة، " +
-                    "بس الراوتر بيخفي كلمة السر في القراءة فمش قادر أقرأها للتأكيد حرفيًا. جرّب الاتصال بالكلمة الجديدة."
+                "⚠️ الكتابة اتبعتت والشبكة ${net.ssid} ظاهرة في إعادة القراءة، " +
+                    "بس الراوتر بيخفي كلمة السر في القراءة فالنتيجة غير مؤكدة. جرّب الاتصال بالكلمة الجديدة للتأكد."
             is RouterWifiLogic.Verify.Failed ->
                 "❌ ما اتأكدش: ${v.reasonAr}. ما تعتبرش التغيير تم."
         }

@@ -39,8 +39,8 @@ class FamilySyncService : Service() {
         // not leave running=true stuck on a dead service.
         try {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel("family", "مزامنة العائلة", NotificationManager.IMPORTANCE_LOW))
-            val notif = Notification.Builder(this, "family")
+            if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("family", "مزامنة العائلة", NotificationManager.IMPORTANCE_LOW))
+            val notif = (if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "family") else @Suppress("DEPRECATION") Notification.Builder(this))
                 .setContentTitle("مزامنة العائلة شغالة")
                 .setContentText(if (Prefs.cloudEnabled(this))
                     "مزامنة العائلة شغالة: واي فاي البيت + سحابة مشفرة بره البيت"
@@ -174,7 +174,7 @@ class FamilySyncService : Service() {
                 if (android.net.VpnService.prepare(this) == null &&
                     Prefs.controlled(this).isNotEmpty()) {
                     Prefs.setControlWanted(this, true)
-                    try { startForegroundService(Intent(this, SaverVpnService::class.java)
+                    try { startServiceCompat(Intent(this, SaverVpnService::class.java)
                         .setAction(SaverVpnService.ACTION_START)) }
                     catch (e: Exception) {
                         notifyRemote("طلب تشغيل التحكم وصل، افتح التطبيق وشغّل التحكم مرة واحدة")
@@ -233,7 +233,7 @@ class FamilySyncService : Service() {
             if (Prefs.controlWanted(this) && !SaverVpnService.running &&
                 Prefs.controlled(this).isNotEmpty() &&
                 android.net.VpnService.prepare(this) == null)
-                startForegroundService(Intent(this, SaverVpnService::class.java)
+                startServiceCompat(Intent(this, SaverVpnService::class.java)
                     .setAction(SaverVpnService.ACTION_START))
             val now = System.currentTimeMillis()
             for (p in Prefs.peers(this)) {

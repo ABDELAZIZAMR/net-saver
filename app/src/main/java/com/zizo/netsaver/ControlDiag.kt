@@ -66,3 +66,9 @@ object ControlDiag {
         return if (detail.isBlank()) head else "$head ($detail)"
     }
 }
+
+/** API 24/25-safe foreground-service start. */
+fun android.content.Context.startServiceCompat(intent: android.content.Intent) {
+    if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent)
+    else startService(intent)
+}
