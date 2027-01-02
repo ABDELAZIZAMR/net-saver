@@ -38,13 +38,14 @@ java -cp "$APP/build/manual/test-classes:$APP/build/manual/classes:$DL/junit-4.1
   "$KOTLIN_STDLIB"
 sed 's|<manifest |<manifest package="com.zizo.netsaver" |' \
   "$APP/app/src/main/AndroidManifest.xml" > "$APP/build/manual/AndroidManifest.xml"
+rm -rf "$APP/build/manual/assets-clean"; mkdir -p "$APP/build/manual/assets-clean"; cp "$APP"/app/src/main/assets/*.ttf "$APP/build/manual/assets-clean/"
 mkdir -p "$APP/build/manual/res-compiled"
 "$BT/aapt2" compile --dir "$APP/app/src/main/res" -o "$APP/build/manual/res-compiled/res.zip"
 "$BT/aapt2" link -o "$APP/build/manual/unsigned.apk" \
   -I "$SDK/platforms/android-34/android.jar" \
   "$APP/build/manual/res-compiled/res.zip" \
   --manifest "$APP/build/manual/AndroidManifest.xml" \
-  -A "$APP/app/src/main/assets" \
+  -A "$APP/build/manual/assets-clean" \
   --min-sdk-version 24 --target-sdk-version 34 \
   --version-code ${VC:-24} --version-name ${VN:-3.7}
 (cd "$APP/build/manual/dex" && zip -q ../unsigned.apk classes.dex)

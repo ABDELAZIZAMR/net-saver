@@ -40,13 +40,14 @@ sed -e 's|<manifest |<manifest package="com.zizo.netsaver.family" |' \
     -e 's|android:label="شبكتي"|android:label="شبكتي العائلة"|' \
     -e 's|com.zizo.netsaver.INSTALL_RESULT|com.zizo.netsaver.family.INSTALL_RESULT|' \
   "$APP/app/src/main/AndroidManifest.xml" > "$B/AndroidManifest.xml"
+rm -rf "$B/assets-clean"; mkdir -p "$B/assets-clean"; cp "$APP"/app/src/main/assets/*.ttf "$B/assets-clean/"
 mkdir -p "$B/res-compiled"
 "$BT/aapt2" compile --dir "$APP/app/src/main/res" -o "$B/res-compiled/res.zip"
 "$BT/aapt2" link -o "$B/unsigned.apk" \
   -I "$SDK/platforms/android-34/android.jar" \
   "$B/res-compiled/res.zip" \
   --manifest "$B/AndroidManifest.xml" \
-  -A "$APP/app/src/main/assets" \
+  -A "$B/assets-clean" \
   --min-sdk-version 24 --target-sdk-version 34 \
   --version-code ${VC:-1} --version-name ${VN:-family-1.0}
 (cd "$B/dex" && zip -q ../unsigned.apk classes.dex)
