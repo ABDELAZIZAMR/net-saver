@@ -1,1 +1,7 @@
-{"apkUrl":"https://github.com/ABDELAZIZAMR/net-saver/releases/latest/download/net-saver.apk","notes":"ترشيد النت 2.0 — أول نسخة موقعة رسميًا","sha256":"يُملأ تلقائيًا من sign-release.sh بعد التوقيع الرسمي","versionCode":11,"versionName":"2.0"}
+{
+  "apkUrl": "https://github.com/ABDELAZIZAMR/net-saver/releases/latest/download/net-saver.apk",
+  "notes": "شبكتي 3.7 (v24) — كود المصدر منشور؛ رابط التنزيل الرسمي يُفعّل بعد التوقيع الرسمي",
+  "sha256": "يُملأ تلقائيًا من sign-release.sh بعد التوقيع الرسمي",
+  "versionCode": 24,
+  "versionName": "3.7"
+}
