@@ -80,11 +80,29 @@ class FamilySyncService : Service() {
         val now = System.currentTimeMillis()
         if (cmd.ts < now - 30 * 60_000 || cmd.ts > now + 60_000) return
         if (cmd.ts <= Prefs.lastCommandTs(this)) return
+        // v25: validate authorization/arguments BEFORE consuming ts, so a
+        // forged invalid command cannot block the owner's real commands.
+        val pinned = Prefs.pinnedOwnerId(this)
+        if (pinned.isNotEmpty() && cmd.fromId != pinned) return
+        if (cmd.action != "activate" && cmd.action != "deactivate" &&
+            (!Prefs.remoteControl(this) || !Prefs.selfActivated(this))) return
+        val argOk = when (cmd.action) {
+            "profile" -> Smart.profile(cmd.arg).id == cmd.arg
+            "limit_mb", "bonus_mb" -> cmd.arg.toLongOrNull()?.let { it in -100_000..100_000L } == true
+            "time_window" -> Family.parseWindow(cmd.arg) != null
+            "hours" -> cmd.arg.toIntOrNull()?.let { it in 0..24 } == true
+            "bonus_min" -> cmd.arg.toIntOrNull()?.let { it in -1440..1440 } == true
+            "device_speed" -> cmd.arg.toIntOrNull()?.let { it in 0..1_000_000 } == true
+            else -> true
+        }
+        if (!argOk) return
         Prefs.setLastCommandTs(this, cmd.ts)
         // Owner activation (v24) works even before remote-control opt-in;
         // every other command needs opt-in AND owner activation.
         if (cmd.action == "activate" || cmd.action == "deactivate") {
             val on = cmd.action == "activate"
+            if (Prefs.pinnedOwnerId(this).isEmpty())
+                Prefs.setPinnedOwnerId(this, cmd.fromId)
             Prefs.setSelfActivated(this, on)
             notifyRemote(if (on) "صاحب العائلة فعّل التليفون ده في شبكتي ✅"
                 else "صاحب العائلة ألغى تفعيل التليفون ده، فالتحكم عن بعد وقف")
@@ -236,7 +254,7 @@ class FamilySyncService : Service() {
                 bind(java.net.InetSocketAddress(Family.PORT))
             }
             socket = s
-            val buf = ByteArray(4096)
+            val buf = ByteArray(16384)
             while (alive && gen == generation) {
                 val pkt = DatagramPacket(buf, buf.size)
                 try { s.receive(pkt) } catch (e: Exception) { break }
@@ -255,6 +273,9 @@ class FamilySyncService : Service() {
         if (cmd != null) { applyCommand(cmd); return }
         val peer = Family.decode(code, msg) ?: return
         if (peer.id == Prefs.deviceId(this)) return
+        if (!Family.freshSummary(peer.ts, System.currentTimeMillis())) return
+        val existing = Prefs.peers(this).firstOrNull { it.id == peer.id }
+        if (existing != null && existing.ts > peer.ts) return
         val seen = if (fromIp == null && peer.ts > 0)
             minOf(peer.ts, System.currentTimeMillis()) else System.currentTimeMillis()
         val prev = Prefs.peers(this).firstOrNull { it.id == peer.id }
@@ -268,7 +289,7 @@ class FamilySyncService : Service() {
         // Family update offer only makes sense on the LAN (APK served locally).
         if (fromIp != null) {
             val mine = Updater.currentVersion(this).first
-            if (peer.versionCode > mine &&
+            if (Family.saneUpdateCode(peer.versionCode, mine) &&
                 Family.sameAppKind(Prefs.isFamilyApp(this), peer.versionName)) {
                 val url = "http://$fromIp:${Updater.LAN_PORT}/" +
                     "${Family.updateToken(code)}/net-saver.apk"

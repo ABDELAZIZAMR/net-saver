@@ -41,16 +41,19 @@ object Updater {
             str("sha256").lowercase(), str("notes"))
         // Remote manifests must be HTTPS; plain HTTP is only for the
         // token-protected family LAN offer, never for a published URL.
-        return if (m.versionCode > 0 && m.apkUrl.startsWith("https://")) m else null
+        return if (m.versionCode > 0 && m.apkUrl.startsWith("https://") &&
+            m.sha256.matches(Regex("[0-9a-f]{64}"))) m else null
     }
 
     fun fetchManifest(url: String): Manifest? = try {
+        if (!url.startsWith("https://")) null else {
         val conn = URL(url).openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = false
         conn.connectTimeout = 8000; conn.readTimeout = 8000
         conn.setRequestProperty("User-Agent", "NetSaver-Updater")
         if (conn.responseCode != 200) { conn.disconnect(); null }
-        else conn.inputStream.bufferedReader().use { parseManifest(it.readText()) }
-            .also { conn.disconnect() }
+        else conn.inputStream.use { parseManifest(String(it.readNBytesCompat(200_000))) }
+            .also { conn.disconnect() } }
     } catch (e: Exception) { null }
 
     fun sha256(file: File): String {
@@ -68,7 +71,7 @@ object Updater {
         val dir = File(c.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "net-saver-update.apk")
         val conn = URL(apkUrl).openConnection() as HttpURLConnection
-        conn.connectTimeout = 10000; conn.readTimeout = 30000
+        conn.connectTimeout = 10000; conn.readTimeout = 30000; conn.instanceFollowRedirects = false
         conn.setRequestProperty("User-Agent", "NetSaver-Updater")
         if (conn.responseCode != 200) null else {
             val total = conn.contentLengthLong
@@ -94,6 +97,32 @@ object Updater {
 
     fun canInstall(c: Context): Boolean =
         Build.VERSION.SDK_INT < 26 || c.packageManager.canRequestPackageInstalls()
+
+    /** v25: verify the downloaded file really is a newer build of THIS
+     *  app signed with THIS app's certificate before handing it to the
+     *  installer. Android would reject mismatches anyway; failing here
+     *  gives a clear refusal instead of a confusing installer error and
+     *  stops a forged LAN offer from even reaching the prompt. */
+    fun verifyApk(c: Context, apk: File, expectedCode: Int): Boolean = try {
+        val pm = c.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28)
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        else @Suppress("DEPRECATION") android.content.pm.PackageManager.GET_SIGNATURES
+        val arc = pm.getPackageArchiveInfo(apk.absolutePath, flags)
+        val cur = pm.getPackageInfo(c.packageName, flags)
+        fun certs(p: android.content.pm.PackageInfo): Set<String> {
+            val sigs = if (Build.VERSION.SDK_INT >= 28)
+                p.signingInfo?.apkContentsSigners else @Suppress("DEPRECATION") p.signatures
+            return sigs?.map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray())
+                .joinToString("") { b -> "%02x".format(b) } }?.toSet() ?: emptySet()
+        }
+        val arcCode = if (arc == null) 0 else if (Build.VERSION.SDK_INT >= 28)
+            arc.longVersionCode.toInt() else @Suppress("DEPRECATION") arc.versionCode
+        arc != null && arc.packageName == c.packageName &&
+            arcCode > currentVersion(c).first &&
+            (expectedCode <= 0 || arcCode == expectedCode) &&
+            certs(arc).isNotEmpty() && certs(arc) == certs(cur)
+    } catch (e: Exception) { false }
 
     /** Hands the APK to Android's installer; user confirms once there. */
     fun install(c: Context, apk: File): Boolean {

@@ -6,14 +6,7 @@ The separate family app is installed on family phones. It joins with the family 
 
 ## Latest update
 
-**Owner app v24 / 3.7 and Family app v1 / family-1.0**
-
-- Meaningful line icons in the bottom navigation.
-- A decluttered More screen with expandable sections.
-- Grouped, filterable notifications with unread state.
-- A persistent notification showing today's usage as a progress bar.
-- Owner-controlled activation for one, two, three, or more family devices using the existing family code.
-- A separate family app for family phones.
+**Owner app v25 / 3.8 and Family app v2 / family-1.1** — reliability and security foundation: Android 7 (API 24/25) family/cloud crash fixed, owner-only family control with pinned owner device, summary replay defence, command-blocking fix, HTTPS-only cloud relay and update manifest with mandatory SHA-256, pre-install APK package/version/signer verification, stronger family-code minimum, and UDP stale-flow cleanup. Audit, change, and test reports are in `reports-v25/`.
 
 ## Build from a clean clone
 

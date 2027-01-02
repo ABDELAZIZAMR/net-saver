@@ -2353,6 +2353,10 @@ class MainActivity : Activity() {
     private fun sendRemote(targetId: String, targetName: String, action: String, arg: String) {
         val code = Prefs.familyCode(this)
         if (code.isEmpty()) return
+        if (!Prefs.familyOwner(this)) {
+            Toast.makeText(this, "التحكم في أجهزة العائلة من تليفون صاحب العائلة بس",
+                Toast.LENGTH_LONG).show(); return
+        }
         if (action != "activate" && action != "deactivate" &&
             !Family.canControl(Prefs.activatedIds(this), targetId)) {
             Toast.makeText(this, "الجهاز ده لسه مش مفعّل من عندك، فعّله الأول من العائلة",
@@ -2400,6 +2404,7 @@ class MainActivity : Activity() {
             .setPositiveButton("انضمام") { _, _ ->
                 val code = input.text.toString().trim().uppercase()
                 if (Family.validCode(code)) {
+                    Prefs.clearFamilyState(this)
                     Prefs.setFamilyCode(this, code); Prefs.setFamilyEnabled(this, true)
                     Prefs.setFamilyOwner(this, false); Prefs.setSelfActivated(this, false)
                     startFamilySync(); refresh()
@@ -2835,7 +2840,7 @@ class MainActivity : Activity() {
                 when {
                     m == null -> if (manual) Toast.makeText(this,
                         "مش قادر أوصل لرابط التحديث دلوقتي", Toast.LENGTH_LONG).show()
-                    Updater.isNewer(m.versionCode, mine) -> {
+                    Family.saneUpdateCode(m.versionCode, mine) -> {
                         val before = Prefs.updateOffer(this)[0].toIntOrNull() ?: 0
                         Prefs.saveUpdateOffer(this, m.versionCode, m.versionName,
                             m.apkUrl, m.sha256, "رابط النشر")
@@ -2867,6 +2872,10 @@ class MainActivity : Activity() {
                 if (apk == null) Toast.makeText(this,
                     "التنزيل فشل أو الملف مش سليم — حاول تاني على نفس الواي فاي",
                     Toast.LENGTH_LONG).show()
+                else if (!Updater.verifyApk(this, apk, offer[0].toIntOrNull() ?: 0))
+                    Toast.makeText(this,
+                        "الملف اللي نزل مش تحديث سليم للتطبيق ده، فاترفض قبل التثبيت",
+                        Toast.LENGTH_LONG).show()
                 else if (!Updater.install(this, apk)) Toast.makeText(this,
                     "مش قادر أبدأ التثبيت على التليفون ده", Toast.LENGTH_LONG).show()
             }

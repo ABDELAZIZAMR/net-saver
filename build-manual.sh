@@ -30,7 +30,7 @@ mkdir -p "$APP/build/manual/router-classes"
   -d "$APP/build/manual/test-classes" \
   "$APP"/app/src/test/java/com/zizo/netsaver/*.kt
 java -cp "$APP/build/manual/test-classes:$APP/build/manual/classes:$DL/junit-4.13.2.jar:$DL/hamcrest-core-1.3.jar:$DL/json-20240303.jar:$KOTLIN_STDLIB" \
-  org.junit.runner.JUnitCore com.zizo.netsaver.PacketTest com.zizo.netsaver.PrefsLogicTest com.zizo.netsaver.Ipv6Test com.zizo.netsaver.FamilyTest com.zizo.netsaver.SmartTest com.zizo.netsaver.UpdateTest com.zizo.netsaver.V9Test com.zizo.netsaver.StabilityTest com.zizo.netsaver.V12Test com.zizo.netsaver.V13Test com.zizo.netsaver.V14Test com.zizo.netsaver.V15Test com.zizo.netsaver.V17Test com.zizo.netsaver.V19Test com.zizo.netsaver.V21Test com.zizo.netsaver.V23Test com.zizo.netsaver.V24Test com.zizo.netsaver.FamilyAppTest
+  org.junit.runner.JUnitCore com.zizo.netsaver.PacketTest com.zizo.netsaver.PrefsLogicTest com.zizo.netsaver.Ipv6Test com.zizo.netsaver.FamilyTest com.zizo.netsaver.SmartTest com.zizo.netsaver.UpdateTest com.zizo.netsaver.V9Test com.zizo.netsaver.StabilityTest com.zizo.netsaver.V12Test com.zizo.netsaver.V13Test com.zizo.netsaver.V14Test com.zizo.netsaver.V15Test com.zizo.netsaver.V17Test com.zizo.netsaver.V19Test com.zizo.netsaver.V21Test com.zizo.netsaver.V23Test com.zizo.netsaver.V24Test com.zizo.netsaver.FamilyAppTest com.zizo.netsaver.V25Test
 (cd "$APP/build/manual/classes" && jar cf ../app-classes.jar .)
 "$BT/d8" --min-api 24 --lib "$SDK/platforms/android-34/android.jar" \
   --output "$APP/build/manual/dex" \
@@ -48,7 +48,7 @@ rm -rf "$APP/build/manual/res-clean"; mkdir -p "$APP/build/manual/res-clean"; (c
   --manifest "$APP/build/manual/AndroidManifest.xml" \
   -A "$APP/build/manual/assets-clean" \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code ${VC:-24} --version-name ${VN:-3.7}
+  --version-code ${VC:-25} --version-name ${VN:-3.8}
 (cd "$APP/build/manual/dex" && zip -q ../unsigned.apk classes.dex)
 "$BT/zipalign" -f 4 "$APP/build/manual/unsigned.apk" "$APP/build/manual/aligned.apk"
 if [ ! -f "$APP/build/manual/debug.keystore" ]; then

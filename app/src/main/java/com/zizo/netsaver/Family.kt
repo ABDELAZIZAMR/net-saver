@@ -1,6 +1,5 @@
 package com.zizo.netsaver
 
-import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -15,15 +14,15 @@ object Family {
         return raw.chunked(4).joinToString("-")
     }
     fun normalize(code: String) = code.uppercase().filter { it.isLetterOrDigit() }
-    fun validCode(code: String) = normalize(code).length >= 8
+    fun validCode(code: String) = normalize(code).length >= 12
 
     fun hmac(code: String, data: String): String {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(normalize(code).toByteArray(), "HmacSHA256"))
         return mac.doFinal(data.toByteArray()).joinToString("") { "%02x".format(it) }
     }
-    private fun b64(s: String) = Base64.getEncoder().encodeToString(s.toByteArray())
-    private fun unb64(s: String) = try { String(Base64.getDecoder().decode(s)) } catch (e: Exception) { "" }
+    private fun b64(s: String) = Crypto.b64(s.toByteArray(Charsets.UTF_8))
+    private fun unb64(s: String) = try { String(Crypto.unb64(s), Charsets.UTF_8) } catch (e: Exception) { "" }
 
     data class Peer(val id: String, val name: String, val todayWifi: Long, val todayData: Long,
                     val weekTotal: Long, val controlled: Int, val blocked: Int,
@@ -149,6 +148,13 @@ object Family {
         val eff = effectiveMinutes(hours, bonusMin)
         return if (eff <= 0) -1 else (eff - usedMin.coerceAtLeast(0)).coerceAtLeast(0)
     }
+    /** v25: a summary is trusted only while fresh; replays of captured
+     *  LAN packets must not revive ghosts or poison update offers. */
+    fun freshSummary(ts: Long, now: Long) = ts in (now - 10 * 60_000)..(now + 2 * 60_000)
+    /** v25: update offers are capped so one forged huge versionCode
+     *  cannot freeze legitimate updates forever. */
+    fun saneUpdateCode(code: Int, current: Int) = code in (current + 1)..(current + 1000)
+
     /** LAN update token: only family phones can fetch the APK. */
     fun updateToken(code: String) = hmac(code, "net-saver-update").take(16)
 }

@@ -19,8 +19,10 @@ class InstallReceiver : BroadcastReceiver() {
                     try { c.startActivity(confirm) } catch (e: Exception) { }
                 }
             }
-            PackageInstaller.STATUS_SUCCESS ->
+            PackageInstaller.STATUS_SUCCESS -> {
+                Prefs.clearUpdateOffer(c)
                 Toast.makeText(c, "التحديث اتثبت ✅", Toast.LENGTH_LONG).show()
+            }
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
                 Toast.makeText(c, "التثبيت ما كملش: $msg", Toast.LENGTH_LONG).show()

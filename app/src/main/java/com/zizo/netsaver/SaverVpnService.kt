@@ -535,7 +535,8 @@ class SaverVpnService : VpnService() {
         fun closeAll() { map.values.forEach { try { it.close() } catch (e: Exception) { } }
             map.clear(); seen.clear() }
         private fun evictStale() {
-            if (map.size < 256) return
+            // v25: run at any size; below the old 256 threshold stale
+            // flows and their reader threads were never cleaned up.
             val cutoff = System.currentTimeMillis() - 120_000
             for ((k, t) in seen) if (t < cutoff) {
                 map.remove(k)?.let { try { it.close() } catch (e: Exception) { } }
@@ -554,6 +555,7 @@ class SaverVpnService : VpnService() {
                 ch = DatagramChannel.open()
                 svc.protect(ch.socket())
                 ch.configureBlocking(true)
+                try { ch.socket().soTimeout = 120_000 } catch (e: Exception) { }
                 ch.connect(InetSocketAddress(addr(dstIp), dstPort))
                 map[key] = ch
                 val chan = ch
@@ -612,6 +614,7 @@ class SaverVpnService : VpnService() {
                         val ch = SocketChannel.open()
                         svc.protect(ch.socket())
                         ch.configureBlocking(true)
+                try { ch.socket().soTimeout = 120_000 } catch (e: Exception) { }
                         ch.socket().tcpNoDelay = true
                         ch.connect(InetSocketAddress(addr(dstIp), dstPort))
                         conn.channel = ch

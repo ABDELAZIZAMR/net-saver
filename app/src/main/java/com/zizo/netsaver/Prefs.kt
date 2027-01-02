@@ -116,14 +116,14 @@ object Prefs {
             peer.seenAt, peer.top.replace("|", " "), peer.monthTotal,
             peer.deviceDailyMb, peer.winStart, peer.winEnd,
             peer.allowedHours, peer.netMinToday, peer.deviceSpeedKbps,
-            peer.topApps.replace("|", " ")).joinToString("|"))
-        sp(c).edit().putStringSet("family_peers", lines).apply()
+            peer.topApps.replace("|", " "), peer.ts).joinToString("|"))
+        sp(c).edit().putStringSet("family_peers", lines.take(32).toSet()).apply()
     }
     fun peers(c: Context): List<Family.Peer> =
         sSet(c, "family_peers").mapNotNull { line ->
-            val f = line.split("|"); if (f.size !in 10..18) null else try {
+            val f = line.split("|"); if (f.size !in 10..19) null else try {
                 Family.Peer(f[0], f[1], f[2].toLong(), f[3].toLong(), f[4].toLong(),
-                    f[5].toInt(), f[6].toInt(), f[7] == "1", 0L, f[9], f[8].toLong(),
+                    f[5].toInt(), f[6].toInt(), f[7] == "1", if (f.size >= 19) f[18].toLong() else 0L, f[9], f[8].toLong(),
                     monthTotal = if (f.size >= 11) f[10].toLong() else -1L,
                     deviceDailyMb = if (f.size >= 12) f[11].toLong() else -1L,
                     winStart = if (f.size >= 13) f[12].toInt() else -1,
@@ -157,6 +157,16 @@ object Prefs {
         e.apply()
     }
     fun clearPeers(c: Context) = sp(c).edit().remove("family_peers").apply()
+    /** v25: pinned owner device id (first activate wins, TOFU). */
+    fun pinnedOwnerId(c: Context) = sStr(c, "family_owner_id", "") ?: ""
+    fun setPinnedOwnerId(c: Context, id: String) =
+        sp(c).edit().putString("family_owner_id", id).apply()
+    /** v25: leaving/joining must not carry activation or ownership over. */
+    fun clearFamilyState(c: Context) = sp(c).edit()
+        .remove("family_peers").remove("family_activated")
+        .remove("family_owner").remove("family_self_activated")
+        .remove("family_owner_id").remove("last_command_ts")
+        .remove("update_offer").apply()
     /** Hidden/simplified family mode for parents' phones (v15): no dashboard
      *  shown; leaving it requires the PIN. */
     fun familyHidden(c: Context) = sBool(c, "family_hidden", false)
@@ -174,7 +184,7 @@ object Prefs {
     fun setLastSmartAlertDay(c: Context, day: Long) =
         sp(c).edit().putLong("last_smart_alert_day", day).apply()
     fun lastCommandTs(c: Context) = sLong(c, "last_command_ts", 0L)
-    fun setLastCommandTs(c: Context, ts: Long) = sp(c).edit().putLong("last_command_ts", ts).apply()
+    fun setLastCommandTs(c: Context, ts: Long) = sp(c).edit().putLong("last_command_ts", ts).commit()
     // ---- self-update v8 ----
     fun updateUrl(c: Context) = sStr(c, "update_url", "") ?: ""
     fun setUpdateUrl(c: Context, u: String) = sp(c).edit().putString("update_url", u.trim()).apply()

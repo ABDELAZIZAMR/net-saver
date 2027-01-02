@@ -137,9 +137,9 @@ class SmartTest {
 class UpdateTest {
     @org.junit.Test fun manifestParsesAndCompares() {
         val m = Updater.parseManifest(
-            """{"versionCode":9,"versionName":"1.8","apkUrl":"https://x.test/a.apk","sha256":"AB12","notes":"n"}""")!!
+            """{"versionCode":9,"versionName":"1.8","apkUrl":"https://x.test/a.apk","sha256":"ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12","notes":"n"}""")!!
         org.junit.Assert.assertEquals(9, m.versionCode)
-        org.junit.Assert.assertEquals("ab12", m.sha256)
+        org.junit.Assert.assertEquals("ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12", m.sha256)
         org.junit.Assert.assertTrue(Updater.isNewer(9, 8))
         org.junit.Assert.assertFalse(Updater.isNewer(8, 8))
         org.junit.Assert.assertNull(Updater.parseManifest("""{"versionCode":0}"""))
@@ -249,7 +249,7 @@ class StabilityTest {
         assertNull(Updater.parseManifest(
             """{"versionCode":9,"versionName":"1.8","apkUrl":"http://x.test/a.apk"}"""))
         assertNotNull(Updater.parseManifest(
-            """{"versionCode":9,"versionName":"1.8","apkUrl":"https://x.test/a.apk"}"""))
+            """{"versionCode":9,"versionName":"1.8","apkUrl":"https://x.test/a.apk","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"""))
         assertNull(Updater.parseManifest(""))
         assertNull(Updater.parseManifest("""{"versionCode":999999999999}"""))
     }
@@ -670,5 +670,50 @@ class FamilyAppTest {
         org.junit.Assert.assertEquals("family-1.0", d.versionName)
         org.junit.Assert.assertEquals(2500L, d.deviceDailyMb)
         org.junit.Assert.assertEquals(1500, d.deviceSpeedKbps)
+    }
+}
+
+class V25Test {
+    @org.junit.Test fun summaryFreshnessRejectsReplay() {
+        val now = 1_800_000_000_000L
+        org.junit.Assert.assertTrue(Family.freshSummary(now, now))
+        org.junit.Assert.assertTrue(Family.freshSummary(now - 9 * 60_000, now))
+        org.junit.Assert.assertFalse(Family.freshSummary(now - 11 * 60_000, now))
+        org.junit.Assert.assertFalse(Family.freshSummary(now + 3 * 60_000, now))
+        org.junit.Assert.assertFalse(Family.freshSummary(0, now))
+    }
+    @org.junit.Test fun updateCodeCapBlocksPoisoning() {
+        org.junit.Assert.assertTrue(Family.saneUpdateCode(25, 24))
+        org.junit.Assert.assertFalse(Family.saneUpdateCode(24, 24))
+        org.junit.Assert.assertFalse(Family.saneUpdateCode(Int.MAX_VALUE, 24))
+        org.junit.Assert.assertFalse(Family.saneUpdateCode(2000, 24))
+    }
+    @org.junit.Test fun shortFamilyCodeRejected() {
+        org.junit.Assert.assertFalse(Family.validCode("12345678"))
+        org.junit.Assert.assertTrue(Family.validCode("ABCD-EFGH-JKLM"))
+    }
+    @org.junit.Test fun cloudBaseHttpsOnly() {
+        org.junit.Assert.assertEquals(Cloud.DEFAULT_BASE, Cloud.baseUrl("http://evil.example"))
+        org.junit.Assert.assertEquals("https://ntfy.example.com", Cloud.baseUrl("https://ntfy.example.com/"))
+        org.junit.Assert.assertEquals(Cloud.DEFAULT_BASE, Cloud.baseUrl(""))
+    }
+    @org.junit.Test fun manifestRequiresHttpsAndSha() {
+        val sha = "a".repeat(64)
+        val ok = """{"versionCode":25,"versionName":"3.8","apkUrl":"https://x.example/a.apk","sha256":"$sha","notes":""}"""
+        org.junit.Assert.assertNotNull(Updater.parseManifest(ok))
+        org.junit.Assert.assertNull(Updater.parseManifest(ok.replace(sha, "")))
+        org.junit.Assert.assertNull(Updater.parseManifest(ok.replace("https://", "http://")))
+        org.junit.Assert.assertNull(Updater.parseManifest(ok.replace(sha, "xyz")))
+    }
+    @org.junit.Test fun familyRoundTripArabicNameApi24Codec() {
+        val code = "ABCD-EFGH-JKLM"
+        val peer = Family.Peer("dev1", "تليفون زيزو", 100, 200, 300, 1, 0, true,
+            System.currentTimeMillis(), "فيسبوك", versionCode = 25, versionName = "3.8")
+        val decoded = Family.decode(code, Family.encode(code, peer))
+        org.junit.Assert.assertEquals("تليفون زيزو", decoded?.name)
+        org.junit.Assert.assertEquals(25, decoded?.versionCode)
+        val plain = "NS5|test|payload"
+        org.junit.Assert.assertEquals(plain, Cloud.decrypt(code, Cloud.encrypt(code, plain)))
+        org.junit.Assert.assertNull(Cloud.decrypt("WXYZ-ABCD-EFGH", Cloud.encrypt(code, plain)))
     }
 }
