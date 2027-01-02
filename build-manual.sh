@@ -4,7 +4,7 @@ set -euo pipefail
 export JAVA_HOME="${JAVA_HOME:?Set JAVA_HOME to a JDK 17 installation}"
 export PATH="$JAVA_HOME/bin:$PATH"
 APP="$(cd "$(dirname "$0")" && pwd)"
-"$APP/restore-assets.sh"
+bash "$APP/restore-assets.sh"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to your Android SDK}}"
 BT="$SDK/build-tools/34.0.0"
 DL="${TEST_DEPS_DIR:-$APP/tools/dl}"
