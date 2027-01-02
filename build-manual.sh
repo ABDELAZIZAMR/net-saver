@@ -40,7 +40,8 @@ sed 's|<manifest |<manifest package="com.zizo.netsaver" |' \
   "$APP/app/src/main/AndroidManifest.xml" > "$APP/build/manual/AndroidManifest.xml"
 rm -rf "$APP/build/manual/assets-clean"; mkdir -p "$APP/build/manual/assets-clean"; cp "$APP"/app/src/main/assets/*.ttf "$APP/build/manual/assets-clean/"
 mkdir -p "$APP/build/manual/res-compiled"
-"$BT/aapt2" compile --dir "$APP/app/src/main/res" -o "$APP/build/manual/res-compiled/res.zip"
+rm -rf "$APP/build/manual/res-clean"; mkdir -p "$APP/build/manual/res-clean"; (cd "$APP/app/src/main/res" && tar cf - --exclude="*.b64" .) | (cd "$APP/build/manual/res-clean" && tar xf -)
+"$BT/aapt2" compile --dir "$APP/build/manual/res-clean" -o "$APP/build/manual/res-compiled/res.zip"
 "$BT/aapt2" link -o "$APP/build/manual/unsigned.apk" \
   -I "$SDK/platforms/android-34/android.jar" \
   "$APP/build/manual/res-compiled/res.zip" \

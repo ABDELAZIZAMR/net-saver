@@ -42,7 +42,8 @@ sed -e 's|<manifest |<manifest package="com.zizo.netsaver.family" |' \
   "$APP/app/src/main/AndroidManifest.xml" > "$B/AndroidManifest.xml"
 rm -rf "$B/assets-clean"; mkdir -p "$B/assets-clean"; cp "$APP"/app/src/main/assets/*.ttf "$B/assets-clean/"
 mkdir -p "$B/res-compiled"
-"$BT/aapt2" compile --dir "$APP/app/src/main/res" -o "$B/res-compiled/res.zip"
+rm -rf "$B/res-clean"; mkdir -p "$B/res-clean"; (cd "$APP/app/src/main/res" && tar cf - --exclude="*.b64" .) | (cd "$B/res-clean" && tar xf -)
+"$BT/aapt2" compile --dir "$B/res-clean" -o "$B/res-compiled/res.zip"
 "$BT/aapt2" link -o "$B/unsigned.apk" \
   -I "$SDK/platforms/android-34/android.jar" \
   "$B/res-compiled/res.zip" \
