@@ -172,6 +172,8 @@ class MainActivity : Activity() {
     /** Dialogs/toasts from background threads must not fire after the
      *  activity is gone (BadTokenException crash on rotation/exit). */
     private fun uiAlive() = !isFinishing && !isDestroyed
+    /** Separate family app: simple screen only, no owner controls ever. */
+    private val familyApp get() = Prefs.isFamilyApp(this)
     private var baseline: LongArray? = null
     private var baselineAt: String = ""
     // Responsive metrics: Huawei EMUI often runs large display/font scaling,
@@ -210,11 +212,11 @@ class MainActivity : Activity() {
             }, FrameLayout.LayoutParams(-1, -1))
         }, LinearLayout.LayoutParams(d(42), d(42)))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(10), 0, 0, 0) }
-        titles.addView(tv("شبكتي", 19f, Ui.text, true).apply { includeFontPadding = false })
+        titles.addView(tv(if (familyApp) "شبكتي العائلة" else "شبكتي", 19f, Ui.text, true).apply { includeFontPadding = false })
         titles.addView(tv("● شبكة البيت متصلة", 12f, Ui.muted).apply { includeFontPadding = false })
         head.addView(titles)
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        if (Prefs.familyHidden(this) && !hiddenUnlocked)
+        if (familyApp || (Prefs.familyHidden(this) && !hiddenUnlocked))
             head.addView(tv("وضع العائلة", 12f, Ui.acc, true).apply {
                 background = Ui.rounded(Ui.card, 999f); setPadding(d(11), d(5), d(11), d(5)) },
                 LinearLayout.LayoutParams(-2, -2).apply { marginEnd = d(8) })
@@ -310,12 +312,13 @@ class MainActivity : Activity() {
 
     private fun buildNav() {
         navRow.removeAllViews()
-        val hidden = Prefs.familyHidden(this) && !hiddenUnlocked
-        val items = if (hidden) listOf("استهلاكي" to 0)
+        val hidden = familyApp || (Prefs.familyHidden(this) && !hiddenUnlocked)
+        val items = if (familyApp) listOf("استهلاكي" to 0, "إشعاراتي" to 4)
+            else if (hidden) listOf("استهلاكي" to 0)
             else listOf("الرئيسية" to 0, "الأجهزة" to 6, "الراوتر" to 5,
                 "البرامج" to 1, "المزيد" to 7)
         items.forEach { (label, t) ->
-            val on = tab == t || (hidden && t == 0)
+            val on = tab == t || (hidden && !familyApp && t == 0)
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(d(2), d(4), d(2), d(2)); isClickable = true
@@ -342,6 +345,11 @@ class MainActivity : Activity() {
     private fun refresh() {
         val gen = ++generation
         content.removeAllViews()
+        if (familyApp) {
+            if (tab == 4) { showNotifications(); return }
+            if (Prefs.familyCode(this).isEmpty()) { showFamilyJoin(); return }
+            showHiddenFamily(); return
+        }
         if (Prefs.familyHidden(this) && !hiddenUnlocked) { showHiddenFamily(); return }
         if (tab == 4) { showNotifications(); return }
         if (!UsageRepo.hasPermission(this)) { showPermission(); return }
@@ -1560,6 +1568,79 @@ class MainActivity : Activity() {
     }
 
 
+    /** Family app first run: name + family code, then wait for the
+     *  owner's activation. Remote control + encrypted cloud sync are
+     *  on by joining (that is what this app is for). */
+    private fun showFamilyJoin() {
+        buildChips(); buildNav()
+        val box = cardBox()
+        box.addView(tv("أهلاً بيك في شبكتي العائلة", 19f, Ui.text, true))
+        box.addView(tv("اكتب اسم التليفون وكود العائلة اللي مع صاحب البيت، وبعدها استنى تفعيله من تليفونه. هتشوف استهلاكك والمتبقي ليك بس.",
+            14f, Ui.muted).apply { setPadding(0, d(6), 0, d(10)) })
+        val nameIn = et().apply { hint = "اسم التليفون (مثال: تليفون ماما)"
+            setText(Prefs.deviceName(this@MainActivity)); setTextColor(Ui.text) }
+        val codeIn = et().apply { hint = "كود العائلة (مثال: ABCD-EFGH-JKLM)"; setTextColor(Ui.text) }
+        box.addView(nameIn); box.addView(codeIn)
+        box.addView(primaryBtn("انضمام للعائلة") {
+            val code = codeIn.text.toString().trim().uppercase()
+            if (!Family.validCode(code)) {
+                Toast.makeText(this, "الكود قصير أو غلط", Toast.LENGTH_LONG).show(); return@primaryBtn
+            }
+            val n = nameIn.text.toString().trim()
+            if (n.isNotEmpty()) Prefs.setDeviceName(this, n)
+            Prefs.setFamilyCode(this, code); Prefs.setFamilyEnabled(this, true)
+            Prefs.setCloudEnabled(this, true); Prefs.setRemoteControl(this, true)
+            Prefs.setFamilyOwner(this, false); Prefs.setSelfActivated(this, false)
+            Prefs.setFamilyHidden(this, true)
+            startFamilySync()
+            Toast.makeText(this, "انضميت ✅ استنى تفعيل صاحب العائلة من تليفونه",
+                Toast.LENGTH_LONG).show()
+            refresh()
+        }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(10) } })
+        content.addView(box)
+        familySetupCard()
+    }
+
+    /** One-time setup on a family phone: usage permission, VPN consent,
+     *  delete protection. Honest about Android limits. */
+    private fun familySetupCard() {
+        val box = cardBox()
+        box.addView(tv("إعداد التليفون مرة واحدة", 15f, Ui.text, true))
+        box.addView(tv("الحماية: ${if (SaverVpnService.running) "شغالة ✅" else "واقفة"} • " +
+            "إذن الاستهلاك: ${if (UsageRepo.hasPermission(this)) "مفعّل ✅" else "مش مفعّل"} • " +
+            "حماية الحذف: ${if (adminActive()) "مفعّلة ✅" else "مش مفعّلة"}",
+            13.5f, Ui.muted).apply { setPadding(0, d(5), 0, d(8)) })
+        if (!UsageRepo.hasPermission(this)) box.addView(primaryBtn("تفعيل إذن بيانات الاستخدام") {
+            try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+            catch (e: Exception) { Toast.makeText(this,
+                "مش قادر أفتح الإعدادات على التليفون ده", Toast.LENGTH_LONG).show() }
+        })
+        if (!SaverVpnService.running) box.addView(btn().apply {
+            text = "تشغيل الحماية (موافقة VPN مرة واحدة)"; textSize = 14f; minHeight = d(48)
+            setTextColor(Ui.teal); background = Ui.rounded(Ui.card2, 14f); typeface = Ui.fontBold
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(8) }
+            setOnClickListener { toggleVpn() } })
+        if (!adminActive()) box.addView(btn().apply {
+            text = "تفعيل حماية حذف التطبيق"; textSize = 14f; minHeight = d(48)
+            setTextColor(Ui.teal); background = Ui.rounded(Ui.card2, 14f); typeface = Ui.fontBold
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(8) }
+            setOnClickListener { guard {
+                try {
+                    startActivity(Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                        putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                            android.content.ComponentName(this@MainActivity, AdminReceiver::class.java))
+                        putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            "حماية شبكتي العائلة من الحذف بالغلط")
+                    })
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity,
+                        "مش قادر أفتح إعدادات مسؤول الجهاز على التليفون ده", Toast.LENGTH_LONG).show()
+                } } } })
+        box.addView(tv("حماية الحذف بتمنع الحذف لحد ما مسؤول الجهاز يتلغي من إعدادات التليفون، وأندرويد ما يسمحش بمنع مطلق من غير إعداد خاص. رقم PIN بيحمي إعدادات التطبيق من جوه.",
+            12.5f, Ui.muted).apply { setPadding(0, d(8), 0, 0) })
+        content.addView(box)
+    }
+
     /** Hidden/simplified mode for parents' phones: no dashboard, no
      *  controls — just today's usage and protection state. Exit = PIN. */
     private fun showHiddenFamily() {
@@ -1591,19 +1672,48 @@ class MainActivity : Activity() {
             background = Ui.rounded(Ui.card, 18f); setPadding(d(14), d(14), d(14), d(14))
             addView(tv(v, 20f, Ui.text, true).apply { gravity = Gravity.CENTER })
             addView(tv(l, 12f, Ui.muted, true).apply { gravity = Gravity.CENTER }) }
+        if (familyApp && !Prefs.selfActivated(this)) {
+            val wait = cardBox()
+            wait.addView(tv("⏳ مستني التفعيل", 15f, Ui.amber, true))
+            wait.addView(tv("التليفون انضم للعائلة، وصاحب العائلة لسه ما فعّلوش من تليفونه. أول ما يفعّله هتوصلك رسالة هنا والحماية هتشتغل بحدوده.",
+                13.5f, Ui.muted).apply { setPadding(0, d(5), 0, 0) })
+            content.addView(wait)
+        }
         val ws = Prefs.allowedStart(this); val we = Prefs.allowedEnd(this)
         stats.addView(statBox(if (ws >= 0) "$ws:00–$we:00" else "طول اليوم", "وقت النت المسموح النهاردة"),
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = d(11) })
         stats.addView(statBox(if (SaverVpnService.running) "شغالة" else "واقفة", "حالة الحماية"),
             LinearLayout.LayoutParams(0, -2, 1f))
         content.addView(stats)
+        if (familyApp) {
+            val remMin = Family.remainingMinutes(Prefs.allowedHours(this),
+                Prefs.bonusMinToday(this), (Prefs.netSecToday(this) / 60).toInt())
+            val speed = Prefs.deviceSpeedKbps(this)
+            val info = cardBox()
+            info.addView(tv("المتبقي ليك النهارده", 15f, Ui.text, true))
+            info.addView(tv("وقت النت: " + (if (remMin < 0) "من غير حد" else Family.fmtDuration(remMin)) +
+                "\nالسرعة: " + (if (speed > 0) "$speed kbps" else "من غير حد") +
+                "\nالتفعيل: " + (if (Prefs.selfActivated(this)) "مفعّل ✅" else "مستني تفعيل صاحب العائلة"),
+                14f, Ui.muted).apply { setPadding(0, d(5), 0, 0) })
+            content.addView(info)
+            val offer = Prefs.updateOffer(this)
+            val offerCode = offer[0].toIntOrNull() ?: 0
+            if (offerCode > Updater.currentVersion(this).first) {
+                val up = cardBox()
+                up.addView(tv("فيه تحديث جديد: ${offer[1]}", 15f, Ui.amber, true))
+                up.addView(primaryBtn("تنزيل وتحديث دلوقتي") { downloadAndInstall(offer) }
+                    .apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(8) } })
+                content.addView(up)
+            }
+            familySetupCard()
+        }
         val appsBox = cardBox()
         appsBox.addView(tv("أنهي برنامج واكل النت عندي؟", 15f, Ui.text, true)
             .apply { setPadding(0, 0, 0, d(4)) })
         val appsHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         appsBox.addView(appsHolder)
         content.addView(appsBox)
-        content.addView(btn().apply {
+        if (!familyApp) content.addView(btn().apply {
             text = "إعدادات (برقم PIN)"; textSize = 13f; minHeight = d(44)
             setTextColor(Ui.muted); background = Ui.rounded(Ui.card, 14f); typeface = Ui.fontBold
             layoutParams = LinearLayout.LayoutParams(-1, -2)
@@ -2706,7 +2816,9 @@ class MainActivity : Activity() {
             }.setNegativeButton("إلغاء", null).show()
     }
     private fun checkRemoteUpdate(manual: Boolean) {
-        val url = Prefs.updateUrl(this)
+        val url = Prefs.updateUrl(this).ifEmpty {
+            if (familyApp) "https://abdelazizamr.github.io/net-saver/family-update.json" else ""
+        }
         if (url.isEmpty()) {
             if (manual) Toast.makeText(this,
                 "مفيش رابط نشر متعين لسه — التحديث العائلي على الواي فاي شغال من غيره",
@@ -2729,7 +2841,7 @@ class MainActivity : Activity() {
                             m.apkUrl, m.sha256, "رابط النشر")
                         if (m.versionCode > before)
                             Updater.notifyUpdate(this, m.versionName, "رابط النشر الثابت")
-                        Toast.makeText(this, "فيه تحديث ${m.versionName} — من تبويب الحماية",
+                        Toast.makeText(this, "فيه تحديث ${m.versionName}" + if (familyApp) " — من شاشة استهلاكي" else " — من تبويب الحماية",
                             Toast.LENGTH_LONG).show(); refresh()
                     }
                     manual -> Toast.makeText(this, "انت على أحدث نسخة ✅",

@@ -1,23 +1,10 @@
-# ترشيد النت
+# Shabakaty
 
-تحكم في استهلاك واي فاي البيت — النسخة **3.7 (v24)** — كود المصدر منشور في هذا المستودع، والنسخة الموقعة رسميًا للتنزيل لسه بتجهز.
+Home-internet control for the owner and family phones.
 
-## [⬇️ تنزيل التطبيق](https://github.com/ABDELAZIZAMR/net-saver/releases/latest/download/net-saver.apk)
+## Download
 
-> أول إصدار رسمي موقّع لسه بيجهز، ورابط التنزيل هيشتغل فور رفعه.
+- [Owner app](https://github.com/ABDELAZIZAMR/net-saver/releases/latest/download/net-saver.apk)
+- [Family app](https://github.com/ABDELAZIZAMR/net-saver/releases/latest/download/shabakaty-family.apk)
 
-## التثبيت
-
-1. نزّل الملف ودوس عليه للتثبيت، واسمح بالتثبيت من المتصفح لو أندرويد طلب.
-2. افتح التطبيق وفعّل إذن «الوصول لبيانات الاستخدام» من الشاشة اللي هتظهر.
-3. لو عندك نسخة تجريبية قديمة (v10 أو أقل): صدّر إعداداتك من تبويب الحماية الأول، وبعدين احذفها مرة واحدة بس لأن التوقيع الرسمي مختلف، وثبّت الجديد واسترجع الإعدادات. بعدها كل التحديثات هتوصل لوحدها.
-
-## التحديث التلقائي
-
-بعد التثبيت، التطبيق بيفحص رابط التحديث الثابت لوحده وينبّهك لو فيه نسخة أحدث، والتنزيل بيتحقق من بصمة SHA-256 قبل التثبيت. وعلى واي فاي البيت، التليفونات بتحدّث من بعضها من غير أي رابط.
-
-## الخصوصية
-
-التطبيق بيستخدم VPN محلي على تليفونك بس للتحكم في البرامج اللي تختارها، ومفيش بيانات بتطلع لبره. مزامنة العائلة والسحابة اختيارية ومقفولة افتراضيًا.
-
-بصمة النسخة الرسمية SHA-256: تُملأ هنا بعد التوقيع الرسمي.
+Install the owner app on the owner's phone and the family app on each family phone. Join with the family code, then activate each family device from the owner app.

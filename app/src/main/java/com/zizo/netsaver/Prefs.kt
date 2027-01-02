@@ -247,9 +247,20 @@ object Prefs {
     fun lastControlOk(c: Context) = sLong(c, "last_control_ok", 0L)
     fun setLastControlOk(c: Context, ts: Long) =
         sp(c).edit().putLong("last_control_ok", ts).apply()
+    fun isFamilyApp(c: Context) = Family.isFamilyPackage(c.packageName)
     // PIN (optional): stored only as salted SHA-256 hash
     fun controlled(c: Context): Set<String> {
         val out = HashSet(blocked(c))
+        // Family app: owner limits/time/speed are device-wide, so every
+        // user app on the phone is controlled by default (fresh family
+        // phones have no hand-picked apps). System apps stay out.
+        if (isFamilyApp(c)) try {
+            val pm = c.packageManager
+            for (ai in pm.getInstalledApplications(0)) {
+                val isSystem = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                if (!isSystem && ai.packageName != c.packageName) out.add(ai.packageName)
+            }
+        } catch (e: Exception) { }
         for ((k, v) in sp(c).all) {
             // Number, not Long/Int: a value restored from an older backup
             // must still count as controlled instead of silently vanishing.

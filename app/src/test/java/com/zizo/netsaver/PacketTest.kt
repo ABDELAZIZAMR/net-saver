@@ -640,3 +640,35 @@ class V24Test {
         org.junit.Assert.assertEquals(0, Family.usageBarPct(0L, 2500))
     }
 }
+
+class FamilyAppTest {
+    @org.junit.Test fun familyPackageDetection() {
+        org.junit.Assert.assertTrue(Family.isFamilyPackage("com.zizo.netsaver.family"))
+        org.junit.Assert.assertFalse(Family.isFamilyPackage("com.zizo.netsaver"))
+    }
+    @org.junit.Test fun updateOffersOnlySameAppKind() {
+        // Owner APK (3.7) never offered to family phone, and vice versa.
+        org.junit.Assert.assertFalse(Family.sameAppKind(true, "3.7"))
+        org.junit.Assert.assertTrue(Family.sameAppKind(true, "family-1.1"))
+        org.junit.Assert.assertFalse(Family.sameAppKind(false, "family-1.1"))
+        org.junit.Assert.assertTrue(Family.sameAppKind(false, "3.7"))
+    }
+    @org.junit.Test fun remainingMinutesCases() {
+        org.junit.Assert.assertEquals(-1, Family.remainingMinutes(0, 0, 30))
+        org.junit.Assert.assertEquals(90, Family.remainingMinutes(2, 0, 30))
+        org.junit.Assert.assertEquals(120, Family.remainingMinutes(2, 30, 30))
+        org.junit.Assert.assertEquals(0, Family.remainingMinutes(1, 0, 90))
+    }
+    @org.junit.Test fun familySummaryRoundTripWithOwnerV24() {
+        // Family phone summary (NS5) decodes on owner v24 unchanged.
+        val p = Family.Peer("fam1", "تليفون ماما", 100, 20, 500, 12, 0, true,
+            123L, "فيسبوك", 0, 1, "family-1.0", 900, 2500, -1, -1, 5, 60, 1500,
+            "فيسبوك=100")
+        val d = Family.decode("ABCD-EFGH-JKLM",
+            Family.encode("ABCD-EFGH-JKLM", p))!!
+        org.junit.Assert.assertEquals("fam1", d.id)
+        org.junit.Assert.assertEquals("family-1.0", d.versionName)
+        org.junit.Assert.assertEquals(2500L, d.deviceDailyMb)
+        org.junit.Assert.assertEquals(1500, d.deviceSpeedKbps)
+    }
+}

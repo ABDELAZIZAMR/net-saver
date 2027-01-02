@@ -1,10 +1,7 @@
+build/
+tools/dl/
 *.apk
-*.aab
 *.idsig
 *.keystore
 *.jks
-*.p12
 local.properties
-build/
-app/build/
-.gradle/

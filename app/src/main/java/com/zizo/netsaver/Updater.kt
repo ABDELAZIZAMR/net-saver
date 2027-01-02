@@ -110,7 +110,7 @@ object Updater {
             }
         }
         val intent = Intent(c, InstallReceiver::class.java)
-            .setAction("com.zizo.netsaver.INSTALL_RESULT")
+            .setAction(c.packageName + ".INSTALL_RESULT")
         val pi = PendingIntent.getBroadcast(c, 42, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
         session!!.commit(pi.intentSender); session!!.close(); session = null; true

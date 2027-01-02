@@ -13,9 +13,9 @@
 #     "$HOME/workspace/your_files/net-saver/publish/net-saver.apk" 11 2.0 \
 #     "https://github.com/ABDELAZIZAMR/net-saver/releases/latest/download/net-saver.apk"
 set -euo pipefail
-export JAVA_HOME="${JAVA_HOME:-$HOME/workspace/tools/jdk}"
+export JAVA_HOME="${JAVA_HOME:?Set JAVA_HOME to a JDK 17 installation}"
 export PATH="$JAVA_HOME/bin:$PATH"
-SDK="$HOME/workspace/tools/android-sdk"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to your Android SDK}}"
 BT="$SDK/build-tools/34.0.0"
 
 UNSIGNED="${1:?unsigned aligned apk required}"

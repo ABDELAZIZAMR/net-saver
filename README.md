@@ -1,51 +1,98 @@
 # Shabakaty
 
-Shabakaty is an Android app for understanding and controlling home internet usage. It combines per-app traffic controls, family-device management, notifications, and supported Zyxel router controls in one Arabic-first interface.
+Shabakaty is an Android home-internet control app. The owner app shows usage by day, week, and month; controls apps with daily limits, allowed internet time, speed caps, schedules, and blocking; manages family phones; and controls a supported Zyxel home router, including connected devices, blocking, Wi-Fi password changes, and guest networks when the router returns the required fields.
 
-**Latest version:** 3.7 (v24)
+The separate family app is installed on family phones. It joins with the family code, waits for the owner to activate that device, and shows only that phone's usage, remaining limit and time, top apps, protection state, and its own notifications.
 
-## What it does
+## Latest update
 
-- Shows daily, weekly, and monthly usage by app, with filters for Wi-Fi and mobile data.
-- Blocks selected apps or applies daily data limits, schedules, profiles, and adaptive speed limits through a local on-device VPN.
-- Tracks a home data quota and highlights the apps consuming the most data.
-- Lets the family owner activate and manage any number of family devices using a family code.
-- Sends signed family commands for data limits, allowed internet time, speed limits, and blocking.
-- Reads supported Zyxel router devices and can block or unblock them with read-back verification.
-- Supports Wi-Fi and guest-network password changes only when the router returns the required fields, then verifies the result by reading it back.
-- Keeps an in-app notification history for limits, control changes, updates, and family activity.
-- Shows today's usage and a progress bar in the persistent control notification.
-- Supports self-updates from a fixed update file or from another family phone on the same Wi-Fi network.
+**Owner app v24 / 3.7 and Family app v1 / family-1.0**
 
-## Latest update: v24
+- Meaningful line icons in the bottom navigation.
+- A decluttered More screen with expandable sections.
+- Grouped, filterable notifications with unread state.
+- A persistent notification showing today's usage as a progress bar.
+- Owner-controlled activation for one, two, three, or more family devices using the existing family code.
+- A separate family app for family phones.
 
-- Clearer, purpose-specific bottom-navigation icons.
-- A cleaner **More** screen with expandable sections instead of stacked content.
-- Redesigned notifications grouped by day, with filters, unread markers, and bulk actions.
-- A persistent notification showing today's usage against the daily limit with a progress bar.
-- Owner-controlled activation for one, two, three, or more family devices using the existing family code. Devices that are not activated cannot join the family dashboard or receive control commands.
+## Build from a clean clone
 
-## Privacy
+### Prerequisites
 
-Traffic control runs locally on the phone through Android's VPN service; Shabakaty does not route traffic through an external VPN server. Family synchronization is optional. When cloud synchronization is enabled, family summaries and commands are encrypted and signed with the family code. Router credentials are stored encrypted on the device and are never included in this repository.
+- JDK 17
+- Android SDK with platform `android-34` and build-tools `34.0.0`
+- Kotlin compiler (`kotlinc`) on your `PATH`
+- `curl`, `zip`, and standard Unix tools
 
-## Requirements
+Set the tool locations:
 
-- Android 10 or newer for per-app traffic control.
-- Usage-access permission to read per-app usage.
-- VPN consent to enforce blocking, limits, schedules, and speed controls.
-- A supported Zyxel router for router features. The current router integration targets the Zyxel VMG3625-T50B.
+```bash
+export JAVA_HOME=/path/to/jdk-17
+export ANDROID_HOME=/path/to/android-sdk
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+```
 
-## Build
+Clone the repository:
 
-The project is built with the included manual build script:
+```bash
+git clone https://github.com/ABDELAZIZAMR/net-saver.git
+cd net-saver
+```
+
+The build scripts download the three unit-test jars (JUnit, Hamcrest, and org.json) from Maven Central into `tools/dl/` on first use. They compile the Kotlin source, run the unit tests, build the APK, zipalign it, sign it with a local debug keystore generated on your machine, and verify the signature.
+
+### Build the owner app
 
 ```bash
 ./build-manual.sh
 ```
 
-Release signing is handled separately with `sign-release.sh`. Signing keys, passwords, and other secrets must never be committed to this repository.
+Output:
 
-## Status
+```text
+build/shabakaty-owner.apk
+```
 
-Version 3.7 is the current development release. Core controls and the v24 interface changes are covered by unit tests, while router password changes, guest-network setup, and family-device control still require final verification on the owner's real router and phones.
+### Build the family app
+
+```bash
+./build-family.sh
+```
+
+Output:
+
+```text
+build/shabakaty-family.apk
+```
+
+### Install on a phone
+
+Connect the phone with USB debugging enabled, then install the owner app:
+
+```bash
+adb install -r build/shabakaty-owner.apk
+```
+
+Install the family app on each family phone:
+
+```bash
+adb install -r build/shabakaty-family.apk
+```
+
+You can also copy either APK to the phone and open it there; Android may ask you to allow installation from that source.
+
+After installation:
+
+1. Open the owner app and grant usage-access permission when prompted.
+2. Create a family code in the owner app.
+3. Open the family app on a family phone, enter the phone name and the family code, and grant usage-access permission.
+4. Approve the local VPN prompt when protection is started. The VPN is local to the phone and is used only to enforce the selected limits and blocking.
+5. Activate that family device from the owner app. Until activation, control commands are rejected.
+
+## Signing note
+
+A clean-clone build is signed with a debug keystore generated locally under `build/manual/`. It installs and runs, but it will not update an APK signed with a different key. For distribution, sign release builds with your own release keystore and keep that keystore and its password out of Git.
+
+## Privacy
+
+Usage data stays on the phone. Family sync is optional; local sync works on the home Wi-Fi, and optional cloud sync sends encrypted summaries and signed commands. Router credentials are stored encrypted in the Android Keystore and are never committed to this repository.

@@ -268,7 +268,8 @@ class FamilySyncService : Service() {
         // Family update offer only makes sense on the LAN (APK served locally).
         if (fromIp != null) {
             val mine = Updater.currentVersion(this).first
-            if (peer.versionCode > mine) {
+            if (peer.versionCode > mine &&
+                Family.sameAppKind(Prefs.isFamilyApp(this), peer.versionName)) {
                 val url = "http://$fromIp:${Updater.LAN_PORT}/" +
                     "${Family.updateToken(code)}/net-saver.apk"
                 val before = Prefs.updateOffer(this).firstOrNull()?.toIntOrNull() ?: 0

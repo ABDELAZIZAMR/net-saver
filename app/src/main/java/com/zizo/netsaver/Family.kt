@@ -137,6 +137,18 @@ object Family {
      *  -1 when no limit is set (bar hidden, number still shown). */
     fun usageBarPct(todayBytes: Long, limitMb: Long): Int =
         if (limitMb <= 0) -1 else (todayBytes * 100 / (limitMb * 1_000_000L)).toInt().coerceIn(0, 100)
+    /** Separate family app (com.zizo.netsaver.family) vs owner app. */
+    fun isFamilyPackage(pkg: String) = pkg.endsWith(".family")
+    /** LAN update offers only between the same app kind: the owner APK
+     *  must never be offered to a family phone or vice versa. Family
+     *  builds carry a "family-" versionName prefix on the wire. */
+    fun sameAppKind(mineFamily: Boolean, peerVersionName: String) =
+        mineFamily == peerVersionName.startsWith("family-")
+    /** Minutes left today; -1 = unlimited. */
+    fun remainingMinutes(hours: Int, bonusMin: Int, usedMin: Int): Int {
+        val eff = effectiveMinutes(hours, bonusMin)
+        return if (eff <= 0) -1 else (eff - usedMin.coerceAtLeast(0)).coerceAtLeast(0)
+    }
     /** LAN update token: only family phones can fetch the APK. */
     fun updateToken(code: String) = hmac(code, "net-saver-update").take(16)
 }
