@@ -35,7 +35,7 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 Clone the repository:
 
 ```bash
-git clone https://github.com/ABDELAZIZAMR/net-saver.git
+git clone -b main https://github.com/ABDELAZIZAMR/net-saver.git
 cd net-saver
 ```
 
